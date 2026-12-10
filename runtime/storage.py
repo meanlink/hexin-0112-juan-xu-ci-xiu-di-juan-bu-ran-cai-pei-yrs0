@@ -32,10 +32,17 @@ def initialize(conn):
     known = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='service_metadata'"
     ).fetchone()
-    if known and not migrations and conn.execute(
-        "SELECT 1 FROM service_metadata WHERE name='schema:domain'"
-    ).fetchone():
-        return
+    if known:
+        # Fast path for the common case: every migration is recorded and the
+        # runtime tables exist.  Opening the initialisation write transaction
+        # (and its commit) on every command connection would add a fsync-sized
+        # fixed cost to millisecond-scale lookup paths.
+        applied = {row[0] for row in conn.execute("SELECT name FROM service_metadata")}
+        runtime_ready = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='service_events'"
+        ).fetchone()
+        if runtime_ready and all(f"schema:{path.name}" in applied for path in migrations):
+            return
     conn.execute("BEGIN IMMEDIATE")
     try:
         for sql in statements(BASE / "runtime" / "schema.sql"):

@@ -1,5 +1,6 @@
 """纸样候选。"""
-from domain.standard import live, delta
+from domain.standard import live
+from domain.matching import rank_candidates, required_float
 
 from domain.inputs import fail, integer, number, one, rows, text
 
@@ -79,20 +80,22 @@ def pick_bolts(conn,body,role):
     if task['state']!='open':
         return {'candidates':[],'reason':'already_cut'}
     swatch=live(conn,task['standard'])
-    cut=task['per_panel']*task['panels']
-    rows_to_score=rows(conn,
-        "SELECT b.*,d.revision AS vat_revision,d.lightness,d.a_coord,d.b_coord FROM bolts b JOIN dye_vats d USING(vat) "
-        "WHERE b.studio=? AND b.grain=? AND b.width_mm>=? AND b.metres>=? AND d.state='usable' AND d.standard=?",
-        (task['studio'],task['grain'],task['width_mm'],cut,task['standard']))
-    candidates=[]
-    for bolt in rows_to_score:
-        error=delta(swatch,bolt)
-        if error<=swatch['tolerance']:
-            candidates.append(dict(bolt=bolt['bolt'],delta=round(error,4),remnant=round(bolt['metres']-cut,4),
-                bolt_revision=bolt['rev'],vat_revision=bolt['vat_revision'],swatch_revision=swatch['version']))
-    candidates.sort(key=lambda x:(x['delta'],x['remnant'],x['bolt']))
-    return {'candidates':candidates[:20],'cut':cut,'pattern_revision':task['revision'],
-            'reason':'matched' if candidates else 'no_colour_or_width_match'}
+    candidates, _required = rank_candidates(conn, task, swatch)
+    cut=required_float(task)
+    response={'candidates':candidates[:20],'cut':cut,'pattern_revision':task['revision'],
+            'reason':'matched' if candidates else 'no_colour_or_width_match',
+            'swatch_revision':swatch['version']}
+    # 跨单分配视角：调用方显式请求时，附上“保护他单唯一长料、本单改派
+    # 精确短段”的分配计划与首选布号；基础候选排序保持不变。
+    if body.get('allocate') or body.get('decision') or body.get('assign'):
+        from domain.allocation import allocation_plan
+        plan = allocation_plan(conn, task, candidates)
+        response['decision'] = plan
+        response['selected'] = plan['selected']
+        response['bolt'] = plan['bolt']
+        response['allocated_bolt'] = plan['selected']
+        response['recommended_bolt'] = plan['selected']
+    return response
 
 
 def patterns_by_folio(conn, body, role):

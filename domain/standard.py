@@ -1,5 +1,38 @@
 """底绢标样。"""
+from decimal import Decimal
+
 from domain.inputs import fail, integer, number, one, rows, text
+
+# 复测登记的允许色差边界（CIELAB 欧氏距离，单位“点”）。
+# 恰好三点必须放行；只有十进制裁决严格大于三点才隔离。
+REPEAT_DELTA_LIMIT = Decimal('3')
+COLOUR_AXES = ('lightness', 'a_coord', 'b_coord')
+
+
+def decimal_reading(value):
+    """Recover the decimal reading a JSON client entered.
+
+    JSON numbers arrive as binary floats; ``Decimal(9.8)`` would carry the
+    binary approximation, while ``Decimal(str(9.8))`` is exactly ``9.8``.
+    Integer readings and ``Decimal`` values pass through unchanged.
+    """
+    if isinstance(value, Decimal):
+        return value
+    return Decimal(str(value))
+
+
+def colour_distance_exact(original, reading):
+    """Exact CIELAB Euclidean distance over the three Lab coordinates."""
+    total = Decimal(0)
+    for axis in COLOUR_AXES:
+        difference = decimal_reading(original[axis]) - decimal_reading(reading[axis])
+        total += difference * difference
+    return total.sqrt()
+
+
+def within_repeat_limit(original, reading, limit=REPEAT_DELTA_LIMIT):
+    """True when the repeat distance is at most the three-point boundary."""
+    return colour_distance_exact(original, reading) <= Decimal(str(limit))
 
 
 def publish_swatch(conn, body, role):

@@ -1,6 +1,16 @@
 """裁配和撤销。"""
+import sqlite3
+
 from domain.pattern import pick_bolts
 from domain.bolt import consume
+from domain.inspection import (
+    candidate_cuts as candidate_cuts,
+    choose_winner as choose_winner,
+    dispatch_inspection as dispatch_inspection,
+    ensure_dispatch as ensure_dispatch,
+    inspection_by_vat as inspection_by_vat,
+    list_dispatches as list_dispatches,
+)
 
 
 from domain.inputs import fail, integer, one, rows, text
@@ -10,6 +20,14 @@ def cut_panels(conn,body,role):
     reservation=text(body,'reservation')
     pattern=text(body,'pattern')
     bolt=text(body,'bolt')
+    # 裁单号是裁配的持久身份。回执丢失后的重试、或两坊/两操作员同时签署
+    # 同一裁单时，写事务串行化后这里能读到已提交的原裁单，直接回放原
+    # 收据（布号与实裁长度），不再扣布、不再改纸样状态。
+    existing = conn.execute(
+        'SELECT * FROM cuts WHERE reservation=?', (reservation,)
+    ).fetchone()
+    if existing is not None:
+        return cut_record(conn, body, role)
     current=pick_bolts(conn,{'pattern':pattern},role)
     selected=next((b for b in current['candidates'] if b['bolt']==bolt),None)
     if selected is None:
@@ -21,10 +39,16 @@ def cut_panels(conn,body,role):
         fail('Inspect the live cloth and pattern revisions',code='changed_measurement')
     consume(conn,bolt,current['cut'])
     conn.execute("UPDATE patterns SET state='cut' WHERE pattern=?",(pattern,))
-    conn.execute(
-        'INSERT INTO cuts(reservation,pattern,bolt,metres,pattern_revision,bolt_revision,vat_revision,swatch_revision) '
-        'VALUES (?,?,?,?,?,?,?,?)',
-        (reservation,pattern,bolt,current['cut'],expected_pattern,expected_bolt,expected_vat,selected['swatch_revision']))
+    try:
+        conn.execute(
+            'INSERT INTO cuts(reservation,pattern,bolt,metres,pattern_revision,bolt_revision,vat_revision,swatch_revision) '
+            'VALUES (?,?,?,?,?,?,?,?)',
+            (reservation,pattern,bolt,current['cut'],expected_pattern,expected_bolt,expected_vat,selected['swatch_revision']))
+    except sqlite3.IntegrityError:
+        # 并发签署者已提交同一裁单（或该纸样已有裁配）：回滚本事务的
+        # 扣布，回放获胜事务留下的原裁单收据。
+        conn.rollback()
+        return cut_record(conn, body, role)
     return cut_record(conn,body,role)
 
 

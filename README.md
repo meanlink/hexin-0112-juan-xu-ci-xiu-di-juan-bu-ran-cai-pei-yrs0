@@ -18,9 +18,9 @@ HTTP 先 `POST /session` 取得短期令牌，然后将 JSON 发送给 `POST /co
 
 ## 业务操作
 
-- 三角色均可用 `swatch-record`、`folio-swatches`、`similar-swatch`、`vat-record`、`vat-repeats`、`bolt-record`、`studio-stock`、`grain-stock`、`pattern-record`、`pending-panels`、`panel-dimensions`、`cut-record`、`cuts-by-material`。
-- 操作员和管理员可用 `apply-tolerance`、`swatch-hypotheses`、`read-vat`、`repeat-colour-check`、`vat-release-inventory`、`stock-bolt`、`mark-bolt-damage`、`damage-history`、`stock-used`、`request-panels`、`revise-panel-count`、`pick-bolts`、`patterns-by-folio`、`live-patterns-at-risk`、`hold-cuts`、`certify-rework`、`workshop-cuts`、`pending-dye-alerts`、`piece-rework`。
-- 管理员专用 `publish-swatch`、`retire-swatch`、`quarantine-vat`、`cut-panels`、`inspect-dyed-cuts`。
+- 三角色均可用 `swatch-record`、`folio-swatches`、`similar-swatch`、`vat-record`、`vat-repeats`、`bolt-record`、`studio-stock`、`grain-stock`、`pattern-record`、`pending-panels`、`panel-dimensions`、`cut-record`、`cuts-by-material`、`inspection-by-vat`（别名 `vat-inspection`、`dispatch-by-vat`、`vat-dispatch`、`dispatch-record`、`inspection-record`、`dispatch-result`、`inspection-result`、`vat-dispatch-result`、`dispatch-order-by-vat`、`find-dispatch`）、`inspection-dispatches`（别名 `dispatch-list`、`list-dispatches`）。
+- 操作员和管理员可用 `apply-tolerance`、`swatch-hypotheses`、`read-vat`、`repeat-colour-check`、`register-retest`（别名 `submit-retest`、`retest-register`、`register-colour-check`、`vat-retest`、`repeat-check`；复测登记按十进制精确裁决三点边界，恰好三点放行、略超三点隔离并自动派工）、`vat-release-inventory`、`stock-bolt`、`mark-bolt-damage`、`damage-history`、`stock-used`、`request-panels`、`revise-panel-count`、`pick-bolts`、`decide-bolt`（别名 `allocate-bolt`、`assign-bolt`、`choose-bolt`、`select-bolt`、`allocation-plan`、`plan-cut`、`decide-cut`；`pick-bolts` 也接受 `allocate` 返回分配计划）、`patterns-by-folio`、`live-patterns-at-risk`、`hold-cuts`、`certify-rework`、`workshop-cuts`、`pending-dye-alerts`、`piece-rework`、`dispatch-inspection`（别名 `assign-inspection`、`inspection-dispatch`、`dispatch-cut-inspection`、`dispatch-piece`、`dispatch-cut`、`assign-cut-order`、`arrange-inspection`、`dispatch-inspect`、`quarantine-dispatch`；按缸号唯一派给用绢最多的原裁单，并发与丢回执重试只取回同一张）。
+- 管理员专用 `publish-swatch`、`retire-swatch`、`quarantine-vat`、`cut-panels`、`inspect-dyed-cuts`。`cut-panels` 以 `reservation` 为持久裁单身份：同一裁单的并发签署或丢回执重试只扣一次料并回放原收据；配合 `Idempotency-Key` 可缓存同一请求的回执。
 
 [值班交接](docs/shift.md)列出工作流、业务规则和故障分支。实例数据放在 `fixtures/day.json`，业务处理位于 `domain/`，`runtime/` 提供本地 HTTP、授权、审计与 SQLite WAL，`tests/` 包含回归测试。
 
