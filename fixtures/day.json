@@ -1,0 +1,134 @@
+{
+  "intake": [
+    [
+      "publish-swatch",
+      "admin",
+      {
+        "standard": "T-17",
+        "lightness": 48,
+        "a_coord": 8,
+        "b_coord": -6,
+        "tolerance": 2.5,
+        "folio": "Book-9"
+      }
+    ],
+    [
+      "read-vat",
+      "operator",
+      {
+        "vat": "K052",
+        "standard": "T-17",
+        "inspector": "Pia",
+        "lightness": 49,
+        "a_coord": 8,
+        "b_coord": -6,
+        "method": "d65"
+      }
+    ],
+    [
+      "stock-bolt",
+      "operator",
+      {
+        "bolt": "LOT-A",
+        "vat": "K052",
+        "studio": "STUDIO-N",
+        "metres": 12,
+        "grain": "warp",
+        "width_mm": 950
+      }
+    ],
+    [
+      "request-panels",
+      "operator",
+      {
+        "pattern": "Jacket42",
+        "standard": "T-17",
+        "grain": "warp",
+        "width_mm": 680,
+        "panels": 2,
+        "per_panel": 2,
+        "studio": "STUDIO-N"
+      }
+    ]
+  ],
+  "scenario": [
+    [
+      "02-match",
+      "pick-bolts",
+      "operator",
+      {
+        "pattern": "Jacket42"
+      },
+      200,
+      {
+        "cut": 4,
+        "reason": "matched"
+      }
+    ],
+    [
+      "03-cut",
+      "cut-panels",
+      "admin",
+      {
+        "reservation": "RES-1",
+        "pattern": "Jacket42",
+        "bolt": "LOT-A",
+        "pattern_revision": 1,
+        "bolt_revision": 1,
+        "vat_revision": 1
+      },
+      200,
+      {
+        "metres": 4,
+        "vat_revision": 1
+      }
+    ],
+    [
+      "balance",
+      "bolt-record",
+      "viewer",
+      {
+        "bolt": "LOT-A"
+      },
+      200,
+      {
+        "metres": 8,
+        "rev": 2
+      }
+    ],
+    [
+      "04-quarantine",
+      "repeat-colour-check",
+      "operator",
+      {
+        "vat": "K052",
+        "label": "edge",
+        "lightness": 61,
+        "a_coord": 8,
+        "b_coord": -6,
+        "method": "d65"
+      },
+      200,
+      {
+        "method": "d65"
+      }
+    ],
+    [
+      "05-refuse-old",
+      "cut-panels",
+      "admin",
+      {
+        "reservation": "RES-2",
+        "pattern": "Jacket42",
+        "bolt": "LOT-A",
+        "pattern_revision": 1,
+        "bolt_revision": 1,
+        "vat_revision": 1
+      },
+      409,
+      {
+        "error": "lost_match"
+      }
+    ]
+  ]
+}
